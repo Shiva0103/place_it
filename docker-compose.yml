@@ -1,0 +1,45 @@
+services:
+  # ---------------------------------------------
+  # PickIt Mobile Web Application (Nginx + React)
+  # ---------------------------------------------
+  pickit-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pickit_web
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    environment:
+      - NODE_ENV=production
+      - VITE_SUPABASE_URL=${VITE_SUPABASE_URL:-}
+      - VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY:-}
+    depends_on:
+      pickit-db:
+        condition: service_healthy
+
+  # ---------------------------------------------
+  # Optional Self-Hosted PostgreSQL Database
+  # ---------------------------------------------
+  pickit-db:
+    image: postgres:16-alpine
+    container_name: pickit_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pickit_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pickit_password_123}
+      POSTGRES_DB: ${POSTGRES_DB:-pickit_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./supabase_schema.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-pickit_user} -d $${POSTGRES_DB:-pickit_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+    driver: local
